@@ -14,6 +14,6 @@ assert(isset($count) && isset($locales) && isset($lang));
             <?php if ($lang === $code) : ?>
                 selected
             <?php endif; ?>
-        ><?php echo $name; ?></option>
+        ><?php echo esc_html($name); ?></option>
     <?php endforeach; ?>
 </select>

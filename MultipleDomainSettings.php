@@ -6,7 +6,7 @@
  * Integration with WordPress admin.
  *
  * @author  Gustavo Straube <https://github.com/straube>
- * @version 1.0.6
+ * @version 1.1.0
  * @since   0.11.0
  * @package multiple-domain
  */
@@ -115,10 +115,10 @@ class MultipleDomainSettings
                 if (empty($row['host'])) {
                     continue;
                 }
-                $host = preg_replace('/^https?:\/\//i', '', $row['host']);
-                $base = !empty($row['base']) ? $row['base'] : null;
-                $lang = !empty($row['lang']) ? $row['lang'] : null;
-                $proto = !empty($row['protocol']) ? $row['protocol'] : 'auto';
+                $host = preg_replace('/^https?:\/\//i', '', sanitize_text_field($row['host']));
+                $base = !empty($row['base']) ? sanitize_text_field($row['base']) : null;
+                $lang = !empty($row['lang']) ? sanitize_text_field($row['lang']) : null;
+                $proto = in_array($row['protocol'] ?? '', [ 'http', 'https' ], true) ? $row['protocol'] : 'auto';
                 $domains[$host] = [
                     'base' => $base,
                     'lang' => $lang,
@@ -307,7 +307,7 @@ class MultipleDomainSettings
         $locales = [];
 
         $handle = fopen(dirname(MULTIPLE_DOMAIN_PLUGIN) . '/locales.csv', 'r');
-        while (($row = fgetcsv($handle)) !== false) {
+        while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
             $locales[$row[0]] = $row[1];
         }
         fclose($handle);

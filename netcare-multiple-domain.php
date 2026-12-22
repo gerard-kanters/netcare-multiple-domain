@@ -1,24 +1,37 @@
 <?php
 
 /*
-Plugin Name: Multiple Domain
-Plugin URI:  https://github.com/straube/multiple-domain
-Description: This plugin allows you to have multiple domains in a single WordPress installation and enables custom redirects for each domain.
-Version:     1.0.7
-Author:      goINPUT IT Solutions
-Author URI:  http://goinput.de
+Plugin Name: NetCare Multiple Domain
+Description: Multiple domains in a single WordPress installation. Fork of Multiple Domain 1.0.7 by Gustavo Straube and goINPUT, maintained by NetCare.
+Version:     1.1.0
+Requires at least: 6.0
+Requires PHP: 8.1
+Author:      NetCare
+Author URI:  https://netcare.nl
+Update URI:  false
 License:     GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: multiple-domain
 Domain Path: /languages
 */
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/*
+ * The original plugin declares the same classes and constants. Step aside when
+ * it is still active instead of causing a fatal error.
+ */
+if (class_exists('MultipleDomain', false)) {
+    return;
+}
 
 /*
  * Loading classes.
  */
-require 'MultipleDomain.php';
-require 'MultipleDomainSettings.php';
+require __DIR__ . '/MultipleDomain.php';
+require __DIR__ . '/MultipleDomainSettings.php';
 
 
 /**
@@ -32,21 +45,6 @@ require 'MultipleDomainSettings.php';
  */
 define('MULTIPLE_DOMAIN_PLUGIN', __FILE__);
 
-if (!defined('MULTIPLE_DOMAIN_LOW_MEMORY')) {
-
-    /**
-     * The low memory option.
-     *
-     * This option may be used where the site is throwing "allowed memory
-     * exhausted" errors. It will reduce the memory usage in domain replacements
-     * with the downside of a higher execution time.
-     *
-     * @var   bool
-     * @since 1.0.2
-     */
-    define('MULTIPLE_DOMAIN_LOW_MEMORY', false);
-}
-
 
 /*
  * Register the activation method.
@@ -57,10 +55,7 @@ register_activation_hook(MULTIPLE_DOMAIN_PLUGIN, [ MultipleDomain::class, 'activ
 /*
  * Bootstrap...
  */
-$multipleDomain = MultipleDomain::instance();
-$domain = $multipleDomain->getDomain();
-$originalDomain = $multipleDomain->getOriginalDomain();
-$domainLang = $multipleDomain->getDomainLang();
+MultipleDomain::instance();
 
 
 /**
@@ -74,7 +69,7 @@ $domainLang = $multipleDomain->getDomainLang();
  * @var   string
  * @since 1.0.2
  */
-define('MULTIPLE_DOMAIN_DOMAIN', $domain);
+define('MULTIPLE_DOMAIN_DOMAIN', MultipleDomain::instance()->getDomain());
 
 
 /**
@@ -83,7 +78,7 @@ define('MULTIPLE_DOMAIN_DOMAIN', $domain);
  * @var   string
  * @since 1.0.2
  */
-define('MULTIPLE_DOMAIN_ORIGINAL_DOMAIN', $originalDomain);
+define('MULTIPLE_DOMAIN_ORIGINAL_DOMAIN', MultipleDomain::instance()->getOriginalDomain());
 
 
 /**
@@ -97,7 +92,7 @@ define('MULTIPLE_DOMAIN_ORIGINAL_DOMAIN', $originalDomain);
  * @var   string
  * @since 1.0.2
  */
-define('MULTIPLE_DOMAIN_DOMAIN_LANG', $domainLang);
+define('MULTIPLE_DOMAIN_DOMAIN_LANG', MultipleDomain::instance()->getDomainLang());
 
 
 /**

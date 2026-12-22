@@ -1,9 +1,10 @@
-=== Multiple Domain ===
+=== NetCare Multiple Domain ===
 Contributors: sirjavik, mrelliwood, goinput, GustavoStraube, cyberaleks, jffaria
 Tags: multiple, domains, redirect
-Requires at least: 4.0
-Tested up to: 5.7
-Stable tag: 1.0.7
+Requires at least: 6.0
+Requires PHP: 8.1
+Tested up to: 7.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +13,8 @@ domain.
 
 == Description ==
 
-Important: This plugin has a new maintainer. So the plugin will now be active developed again, and it's now part of [goINPUT](https://goinput.de).
+This is a fork of Multiple Domain 1.0.7, which has had no release since April 2021. It is maintained by NetCare and uses the
+same settings, constants, classes and shortcode as the original.
 
 Multiple Domain allows you having more than one domain in a single WordPress installation. This plugin doesn't support
 more than one theme or advanced customizations for each domain. It's only intended to enable constant navigation under
@@ -120,6 +122,16 @@ and your page will be redirected. In this case, there are two ways to solve this
 == Screenshots ==
 
 == Changelog ==
+
+= 1.1.0 =
+
+* Forked by NetCare from Multiple Domain 1.0.7.
+* Fixed deprecations and warnings on PHP 8.1 up to 8.6.
+* Fixed URLs without a host causing warnings.
+* Fixed hreflang using any first path segment as the language; the value is now validated and escaped.
+* The `X-Host` header is ignored unless `MULTIPLE_DOMAIN_TRUST_X_HOST` is `true`.
+* Escaped and sanitized the domain settings.
+* Removed the `MULTIPLE_DOMAIN_LOW_MEMORY` option.
 
 = 1.0.7 =
 * Changed the author to the new one.

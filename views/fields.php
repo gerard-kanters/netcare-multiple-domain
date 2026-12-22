@@ -32,7 +32,7 @@ assert(isset($count) && isset($protocol) && isset($host) && isset($base) && isse
     <input
         type="text"
         name="multiple-domain-domains[<?php echo $count; ?>][host]"
-        value="<?php echo $host ?: ''; ?>"
+        value="<?php echo esc_attr($host); ?>"
         class="regular-text code"
         placeholder="example.com"
         title="<?php _e('Domain', 'multiple-domain'); ?>"
@@ -40,7 +40,7 @@ assert(isset($count) && isset($protocol) && isset($host) && isset($base) && isse
     <input
         type="text"
         name="multiple-domain-domains[<?php echo $count; ?>][base]"
-        value="<?php echo $base ?: ''; ?>"
+        value="<?php echo esc_attr($base); ?>"
         class="regular-text code"
         placeholder="/base/path" title="<?php _e('Base path restriction', 'multiple-domain'); ?>"
     >

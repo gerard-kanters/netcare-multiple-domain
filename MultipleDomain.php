@@ -15,7 +15,7 @@
  *  - Maxime Granier <https://github.com/maxgranier>
  *
  * @author  Gustavo Straube <https://github.com/straube>
- * @version 1.0.6
+ * @version 1.1.0
  * @package multiple-domain
  */
 class MultipleDomain
@@ -27,7 +27,7 @@ class MultipleDomain
      * @var   string
      * @since 0.3
      */
-    const VERSION = '1.0.6';
+    const VERSION = '1.1.0';
 
     /**
      * The number of the default HTTP port.
@@ -140,7 +140,7 @@ class MultipleDomain
          * plugin path as its keys. We'll use this path to move Multiple Domain
          * to the first position in that array.
          */
-        $path = str_replace(WP_PLUGIN_DIR . '/', '', MULTIPLE_DOMAIN_PLUGIN);
+        $path = plugin_basename(MULTIPLE_DOMAIN_PLUGIN);
         $plugins = get_option('active_plugins');
 
         if (empty($plugins)) {
@@ -211,7 +211,7 @@ class MultipleDomain
             $this->addDomain($domain, $options['base'], $options['lang'], $options['protocol']);
         }
 
-        if (!array_key_exists($this->domain, $this->domains)) {
+        if ($this->domain === null || !isset($this->domains[$this->domain])) {
             $this->domain = $this->originalDomain;
         }
 
@@ -492,10 +492,10 @@ class MultipleDomain
         do_action('multiple_domain_redirect', $this->domain);
 
         $base = $this->getDomainBase();
-        $uri = !empty($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : ''; // Verander null naar ''
+        $uri = !empty($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
 
-        $base = ltrim((string) $base, '/'); // Cast $base naar string voor de zekerheid
-        $uri = ltrim((string) $uri, '/'); // Cast $uri naar string
+        $base = ltrim((string) $base, '/');
+        $uri = ltrim($uri, '/');
 
         if (empty($base) || preg_match('/^wp-[a-z]+(\.php|\/|$)/i', $uri)) {
             return;
@@ -520,7 +520,7 @@ class MultipleDomain
      */
     public function fixUrl($url)
     {
-        if (!preg_match('/\/wp-admin\/?/', $url)) {
+        if (is_string($url) && !preg_match('/\/wp-admin\/?/', $url)) {
             $domain = $this->getDomainFromUrl($url);
             $url = $this->replaceDomain($domain, $url);
         }
@@ -557,6 +557,7 @@ class MultipleDomain
      */
     public function fixContentUrls($content)
     {
+        $content = (string) $content;
         foreach (array_keys($this->domains) as $domain) {
             $content = $this->replaceDomain($domain, $content);
         }
@@ -594,7 +595,7 @@ class MultipleDomain
      */
     public function addDomainBodyClass($classes)
     {
-        $classes[] = 'multiple-domain-' . preg_replace('/[^a-z0-9]+/i', '-', $this->domain);
+        $classes[] = 'multiple-domain-' . preg_replace('/[^a-z0-9]+/i', '-', (string) $this->domain);
         return $classes;
     }
 
@@ -730,18 +731,19 @@ class MultipleDomain
     /**
      * Get the `Host` HTTP header value.
      *
-     * To make it compatible with proxies, this function first tries to get the
-     * value from `X-Host` header and, then, falls back to the regular `Host`
-     * header.
+     * The original plugin preferred the `X-Host` header. Any visitor can send
+     * that header, which allowed pages with the wrong domain to end up in a page
+     * cache. It's only used now when the site runs behind a proxy that sets it
+     * and `MULTIPLE_DOMAIN_TRUST_X_HOST` is defined as `true`.
      *
-     * It returns `null` in case both headers are empty.
+     * It returns `null` when no host is available.
      *
      * @return string|null The HTTP `Host` header value.
      * @since  0.8.7
      */
     private function getHostHeader()
     {
-        if (!empty($_SERVER['HTTP_X_HOST'])) {
+        if (defined('MULTIPLE_DOMAIN_TRUST_X_HOST') && MULTIPLE_DOMAIN_TRUST_X_HOST && !empty($_SERVER['HTTP_X_HOST'])) {
             return $_SERVER['HTTP_X_HOST'];
         }
 
@@ -805,37 +807,12 @@ class MultipleDomain
      */
     private function replaceDomain($domain, $content)
     {
-        if (MULTIPLE_DOMAIN_LOW_MEMORY) {
-            return $this->replaceDomainUsingLessMemory($domain, $content);
-        }
-        if (array_key_exists($domain, $this->domains)) {
+        if ($domain !== null && isset($this->domains[$domain])) {
             $regex = '/(https?):\/\/' . preg_quote($domain, '/') . '(?![a-z0-9.\-:])/i';
             $protocol = $this->getDomainProtocol($this->domain);
             $replace = ($protocol === 'auto' ? '${1}' : $protocol) . '://' . $this->domain;
-            $content = preg_replace($regex, $replace, $content);
-        }
-        return $content;
-    }
-
-    /**
-     * Replaces the domain using less memory.
-     *
-     * This function does the same as `replaceDoamin`, however it uses
-     * `mb_eregi_replace` instead of `preg_replace` for less memory consumption.
-     * On the other hand, it takes more time to execute.
-     *
-     * @param  string $domain The domain to replace.
-     * @param  string $content The content that will have the domain replaced.
-     * @return string The domain-replaced content.
-     * @since  1.0.2
-     */
-    private function replaceDomainUsingLessMemory($domain, $content)
-    {
-        if (array_key_exists($domain, $this->domains)) {
-            $regex = '(https?):\/\/' . preg_quote($domain, '/') . '(?![a-z0-9.\-:])';
-            $protocol = $this->getDomainProtocol($this->domain);
-            $replace = ($protocol === 'auto' ? '\\1' : $protocol) . '://' . $this->domain;
-            $content = mb_eregi_replace($regex, $replace, $content);
+            // `preg_replace` returns null on failure; keep the content then.
+            $content = preg_replace($regex, $replace, $content) ?? $content;
         }
         return $content;
     }
@@ -850,12 +827,15 @@ class MultipleDomain
      * @param  bool $ignoreDefaultPorts If `true` is passed to this value, a
      *         default HTTP or HTTPS port will be ignored even if it's present
      *         in the URL.
-     * @return string The domain.
+     * @return string|null The domain or `null` when the URL has no host.
      * @since  0.2
      */
     private function getDomainFromUrl($url, $ignoreDefaultPorts = false)
     {
-        $parts = parse_url($url);
+        $parts = parse_url((string) $url);
+        if (empty($parts['host'])) {
+            return null;
+        }
         $domain = $parts['host'];
         if (!empty($parts['port']) && !($ignoreDefaultPorts && $this->isDefaultPort($parts['port']))) {
             $domain .= ':' . $parts['port'];
@@ -879,35 +859,33 @@ class MultipleDomain
     /**
      * Prints a `hreflang` link tag.
      *
+     * A language code at the start of the current path (`/en/...`) wins, because
+     * the language is part of the URL on our sites. Without it, the language of
+     * the domain is used and, finally, the site language.
+     *
      * @param  string $url The URL to be set into `href` attribute.
-     * @param  string $lang The language code to be set into `hreflang`
-     *         attribute. Defaults to `x-default`.
+     * @param  string|null $lang The language code of the domain.
      * @return void
      * @since  0.5
      */
-	private function outputHrefLangTag($url, $lang = 'x-default')
-	{
-	    $url = htmlentities($url);
+    private function outputHrefLangTag($url, $lang = null)
+    {
+        $path = ltrim((string) ($_SERVER['REQUEST_URI'] ?? ''), '/');
 
-	    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
-	    $host = $_SERVER['HTTP_HOST'];
-	    $request_uri = $_SERVER['REQUEST_URI'];
-	    $current_url = $protocol . $host . $request_uri;
+        $matches = [];
+        if (preg_match('/^([a-z]{2}(?:[-_][a-z]{2})?)(?:[\/?]|$)/i', $path, $matches)) {
+            $lang = strtolower($matches[1]);
+        } elseif (empty($lang)) {
+            $lang = substr(get_locale(), 0, 2);
+        }
 
-	    $parts = parse_url($current_url);
-	    $path = isset($parts['path']) ? trim($parts['path'], '/') : '';
-	    $segments = explode('/', $path);
+        printf(
+            '<link rel="alternate" href="%s" hreflang="%s" />',
+            esc_url($url),
+            esc_attr(str_replace('_', '-', $lang))
+        );
+    }
 
-	    // Pak het eerste segment als taalcode, tenzij er geen segment is, dan NL
-	    if (!empty($segments[0])) {
-	        $lang = strtolower($segments[0]);
-	    } else {
-	        $lang = 'nl'; // altijd 'nl' als er geen taal in de URL staat
-	    }
-	    $lang = str_replace('_', '-', $lang);
-
-	    printf('<link rel="alternate" href="%s" hreflang="%s" />', $url, $lang);
-	}	
     /**
      * Prints a `canonical` link tag.
      *
@@ -917,8 +895,7 @@ class MultipleDomain
      */
     private function outputCanonicalTag($url)
     {
-        $url = htmlentities($url);
-        printf('<link rel="canonical" href="%s" />', $url);
+        printf('<link rel="canonical" href="%s" />', esc_url($url));
     }
 
     /**
