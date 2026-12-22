@@ -85,7 +85,7 @@ class MultipleDomain
      *  - `lang`
      *  - `protocol`
      *
-     * @var string
+     * @var array
      */
     private $domains = [];
 
@@ -492,10 +492,10 @@ class MultipleDomain
         do_action('multiple_domain_redirect', $this->domain);
 
         $base = $this->getDomainBase();
-        $uri = !empty($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : null;
+        $uri = !empty($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : ''; // Verander null naar ''
 
-        $base = ltrim($base, '/');
-        $uri = ltrim($uri, '/');
+        $base = ltrim((string) $base, '/'); // Cast $base naar string voor de zekerheid
+        $uri = ltrim((string) $uri, '/'); // Cast $uri naar string
 
         if (empty($base) || preg_match('/^wp-[a-z]+(\.php|\/|$)/i', $uri)) {
             return;
@@ -885,13 +885,29 @@ class MultipleDomain
      * @return void
      * @since  0.5
      */
-    private function outputHrefLangTag($url, $lang = 'x-default')
-    {
-        $url = htmlentities($url);
-        $lang = str_replace('_', '-', $lang);
-        printf('<link rel="alternate" href="%s" hreflang="%s" />', $url, $lang);
-    }
+	private function outputHrefLangTag($url, $lang = 'x-default')
+	{
+	    $url = htmlentities($url);
 
+	    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+	    $host = $_SERVER['HTTP_HOST'];
+	    $request_uri = $_SERVER['REQUEST_URI'];
+	    $current_url = $protocol . $host . $request_uri;
+
+	    $parts = parse_url($current_url);
+	    $path = isset($parts['path']) ? trim($parts['path'], '/') : '';
+	    $segments = explode('/', $path);
+
+	    // Pak het eerste segment als taalcode, tenzij er geen segment is, dan NL
+	    if (!empty($segments[0])) {
+	        $lang = strtolower($segments[0]);
+	    } else {
+	        $lang = 'nl'; // altijd 'nl' als er geen taal in de URL staat
+	    }
+	    $lang = str_replace('_', '-', $lang);
+
+	    printf('<link rel="alternate" href="%s" hreflang="%s" />', $url, $lang);
+	}	
     /**
      * Prints a `canonical` link tag.
      *
