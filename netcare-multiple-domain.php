@@ -3,7 +3,7 @@
 /*
 Plugin Name: NetCare Multiple Domain
 Description: Multiple domains in a single WordPress installation. Fork of Multiple Domain 1.0.7 by Gustavo Straube and goINPUT, maintained by NetCare.
-Version:     1.1.0
+Version:     1.1.1
 Requires at least: 6.0
 Requires PHP: 8.1
 Author:      NetCare
@@ -33,11 +33,10 @@ if (class_exists('MultipleDomain', false)) {
 require __DIR__ . '/MultipleDomain.php';
 require __DIR__ . '/MultipleDomainSettings.php';
 
-
 /**
  * The plugin file name.
  *
- * This is used mainly to set hooks and other features that requires the base
+ * This is used mainly to set hooks and other features that require the base
  * plugin file name to work properly.
  *
  * @var   string
@@ -45,18 +44,15 @@ require __DIR__ . '/MultipleDomainSettings.php';
  */
 define('MULTIPLE_DOMAIN_PLUGIN', __FILE__);
 
-
 /*
  * Register the activation method.
  */
 register_activation_hook(MULTIPLE_DOMAIN_PLUGIN, [ MultipleDomain::class, 'activate' ]);
 
-
 /*
  * Bootstrap...
  */
 MultipleDomain::instance();
-
 
 /**
  * The current domain.
@@ -71,7 +67,6 @@ MultipleDomain::instance();
  */
 define('MULTIPLE_DOMAIN_DOMAIN', MultipleDomain::instance()->getDomain());
 
-
 /**
  * The original domain set in WordPress installation.
  *
@@ -80,55 +75,23 @@ define('MULTIPLE_DOMAIN_DOMAIN', MultipleDomain::instance()->getDomain());
  */
 define('MULTIPLE_DOMAIN_ORIGINAL_DOMAIN', MultipleDomain::instance()->getOriginalDomain());
 
-
 /**
  * The current domain language.
  *
  * This value is the language associated with the current domain in the plugin
- * settings. No check is made to verifiy if it reflects the actual user
+ * settings. No check is made to verify if it reflects the actual user
  * language or locale. Also, notice this constant may be `null` when no
  * language is set in the plugin config.
  *
- * @var   string
+ * @var   string|null
  * @since 1.0.2
  */
 define('MULTIPLE_DOMAIN_DOMAIN_LANG', MultipleDomain::instance()->getDomainLang());
 
-
-/**
- * Keeping back compability with prior versions.
- *
- * This constant will be removed in a future release.
- *
- * @var   string
- * @since 0.2
- * @see   MULTIPLE_DOMAIN_DOMAIN
- * @deprecated
+/*
+ * Misspelled constants from versions before 1.0.2, kept for themes and plugins
+ * that still use them. Use the `MULTIPLE_` constants above instead.
  */
 define('MULTPLE_DOMAIN_DOMAIN', MULTIPLE_DOMAIN_DOMAIN);
-
-
-/**
- * Keeping back compability with prior versions.
- *
- * This constant will be removed in a future release.
- *
- * @var   string
- * @since 0.3
- * @see   MULTIPLE_DOMAIN_ORIGINAL_DOMAIN
- * @deprecated
- */
 define('MULTPLE_DOMAIN_ORIGINAL_DOMAIN', MULTIPLE_DOMAIN_ORIGINAL_DOMAIN);
-
-
-/**
- * Keeping back compability with prior versions.
- *
- * This constant will be removed in a future release.
- *
- * @var   string
- * @since 0.8
- * @see   MULTIPLE_DOMAIN_DOMAIN_LANG
- * @deprecated
- */
 define('MULTPLE_DOMAIN_DOMAIN_LANG', MULTIPLE_DOMAIN_DOMAIN_LANG);

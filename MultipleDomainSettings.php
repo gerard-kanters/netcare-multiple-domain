@@ -1,12 +1,15 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
- * Mutiple Domain settings.
+ * Multiple Domain settings.
  *
  * Integration with WordPress admin.
  *
  * @author  Gustavo Straube <https://github.com/straube>
- * @version 1.1.0
  * @since   0.11.0
  * @package multiple-domain
  */
@@ -19,6 +22,13 @@ class MultipleDomainSettings
      * @var \MultipleDomain
      */
     private $core;
+
+    /**
+     * The list of locales, loaded once per request.
+     *
+     * @var array|null
+     */
+    private $locales = null;
 
     /**
      * Create a new instance.
@@ -34,10 +44,6 @@ class MultipleDomainSettings
         $this->hookActions();
         $this->hookFilters();
     }
-
-    //
-    // WordPress API integration
-    //
 
     /**
      * Hook plugin actions to WordPress.
@@ -60,10 +66,6 @@ class MultipleDomainSettings
         add_filter('plugin_action_links_' . plugin_basename(MULTIPLE_DOMAIN_PLUGIN), [ $this, 'actionLinks' ]);
     }
 
-    //
-    //
-    //
-
     /**
      * Sets up the required settings to show in the admin.
      *
@@ -85,46 +87,47 @@ class MultipleDomainSettings
         ], 'general', 'multiple-domain');
 
         register_setting('general', 'multiple-domain-domains', [
-            $this,
-            'sanitizeDomainsSettings',
+            'sanitize_callback' => [ $this, 'sanitizeDomainsSettings' ],
         ]);
         register_setting('general', 'multiple-domain-ignore-default-ports', [
-            $this,
-            'castToBool',
+            'sanitize_callback' => [ $this, 'castToBool' ],
         ]);
         register_setting('general', 'multiple-domain-add-canonical', [
-            $this,
-            'castToBool',
+            'sanitize_callback' => [ $this, 'castToBool' ],
         ]);
     }
 
     /**
      * Sanitizes the domain settings.
      *
-     * It takes the value sent by the user in the settings form and parses it
-     * to store in the internal format used by the plugin.
+     * It accepts both the rows sent by the settings form and the stored format,
+     * which has the domains as keys. WordPress may sanitize a value twice before
+     * storing it, so the result must survive a second call.
      *
-     * @param  array $value The user defined option value.
+     * @param  mixed $value The user defined option value.
      * @return array The sanitized option value.
      */
     public function sanitizeDomainsSettings($value)
     {
         $domains = [];
-        if (is_array($value)) {
-            foreach ($value as $row) {
-                if (empty($row['host'])) {
-                    continue;
-                }
-                $host = preg_replace('/^https?:\/\//i', '', sanitize_text_field($row['host']));
-                $base = !empty($row['base']) ? sanitize_text_field($row['base']) : null;
-                $lang = !empty($row['lang']) ? sanitize_text_field($row['lang']) : null;
-                $proto = in_array($row['protocol'] ?? '', [ 'http', 'https' ], true) ? $row['protocol'] : 'auto';
-                $domains[$host] = [
-                    'base' => $base,
-                    'lang' => $lang,
-                    'protocol' => $proto,
-                ];
+        foreach (is_array($value) ? $value : [] as $key => $row) {
+            if (!is_array($row)) {
+                continue;
             }
+
+            // Keep only the domain and port of a pasted URL.
+            $host = sanitize_text_field($row['host'] ?? (is_string($key) ? $key : ''));
+            $host = strtolower(preg_replace('/^https?:\/\/|[\/?#].*$/i', '', $host));
+            if ($host === '') {
+                continue;
+            }
+
+            $protocol = $row['protocol'] ?? '';
+            $domains[$host] = [
+                'base' => wp_strip_all_tags($row['base'] ?? '', true) ?: null,
+                'lang' => sanitize_text_field($row['lang'] ?? '') ?: null,
+                'protocol' => in_array($protocol, [ 'http', 'https' ], true) ? $protocol : 'auto',
+            ];
         }
         return $domains;
     }
@@ -133,7 +136,7 @@ class MultipleDomainSettings
      * Casts the given value to boolean.
      *
      * @param  mixed $value The value to cast.
-     * @return bool A bolean representing the passed value.
+     * @return bool A boolean representing the passed value.
      */
     public function castToBool($value)
     {
@@ -147,7 +150,7 @@ class MultipleDomainSettings
      */
     public function settingsHeading()
     {
-        echo $this->loadView('heading');
+        echo $this->loadView('heading'); // phpcs:ignore WordPress.Security.EscapeOutput -- Escaped in the view.
     }
 
     /**
@@ -161,21 +164,13 @@ class MultipleDomainSettings
         $counter = 0;
 
         foreach ($this->core->getDomains() as $domain => $values) {
-            $base = null;
-            $lang = null;
-            $protocol = null;
-
-            /*
-             * Backward compatibility with earlier versions.
-             */
-            if (is_string($values)) {
-                $base = $values;
-            } else {
-                $base = !empty($values['base']) ? $values['base'] : null;
-                $lang = !empty($values['lang']) ? $values['lang'] : null;
-                $protocol = !empty($values['protocol']) ? $values['protocol'] : null;
-            }
-            $fields .= $this->getDomainFields($counter++, $domain, $base, $lang, $protocol);
+            $fields .= $this->getDomainFields(
+                $counter++,
+                $domain,
+                $values['base'],
+                $values['lang'],
+                $values['protocol']
+            );
         }
 
         /*
@@ -186,7 +181,7 @@ class MultipleDomainSettings
         }
 
         $fieldsToAdd = $this->getDomainFields('COUNT');
-        echo $this->loadView('domains', compact('fields', 'fieldsToAdd'));
+        echo $this->loadView('domains', compact('fields', 'fieldsToAdd')); // phpcs:ignore WordPress.Security.EscapeOutput -- Escaped in the view.
     }
 
     /**
@@ -198,7 +193,7 @@ class MultipleDomainSettings
     {
         $ignoreDefaultPorts = $this->core->shouldIgnoreDefaultPorts();
         $addCanonical = $this->core->shouldAddCanonical();
-        echo $this->loadView('options', compact('ignoreDefaultPorts', 'addCanonical'));
+        echo $this->loadView('options', compact('ignoreDefaultPorts', 'addCanonical')); // phpcs:ignore WordPress.Security.EscapeOutput -- Escaped in the view.
     }
 
     /**
@@ -225,7 +220,7 @@ class MultipleDomainSettings
     public function actionLinks($links)
     {
         $url = admin_url('options-general.php#multiple-domain');
-        $link = '<a href="' . $url . '">' . __('Settings', 'multiple-domain') . '</a>';
+        $link = '<a href="' . esc_url($url) . '">' . esc_html__('Settings', 'multiple-domain') . '</a>';
         array_unshift($links, $link);
         return $links;
     }
@@ -233,12 +228,12 @@ class MultipleDomainSettings
     /**
      * Returns the fields for a domain setting.
      *
-     * @param  int $count The field count. It's used within the field name,
+     * @param  int|string $count The field count. It's used within the field name,
      *         since it's an array.
-     * @param  string $host The host field value.
-     * @param  string $base The base URL field value.
-     * @param  string $lang The language field value.
-     * @param  string $protocol The protocol handling option.
+     * @param  string|null $host The host field value.
+     * @param  string|null $base The base URL field value.
+     * @param  string|null $lang The language field value.
+     * @param  string|null $protocol The protocol handling option.
      * @return string The rendered group of fields.
      */
     private function getDomainFields($count, $host = null, $base = null, $lang = null, $protocol = null)
@@ -250,15 +245,15 @@ class MultipleDomainSettings
     /**
      * Gets the language field for domain settings.
      *
-     * @param  int $count The field count. It's used within the field name,
+     * @param  int|string $count The field count. It's used within the field name,
      *         since it's an array.
-     * @param  string $lang The selected language.
+     * @param  string|null $lang The selected language.
      * @return string The rendered field.
      */
     private function getLangField($count, $lang = null)
     {
         /*
-         * Backward compability with a locale defined in previous versions.
+         * Backward compatibility with a locale defined in previous versions.
          *
          * The HTML `lang` attribute uses a dash (`en-US`) to separate language
          * and region, but WP languages have an underscore (`en_US`).
@@ -278,20 +273,15 @@ class MultipleDomainSettings
      * The keys of the returned array are locale codes and the values are
      * their names.
      *
-     * A cached version will be returned if available.
-     *
      * @return array The locales list.
      */
     private function getLocales()
     {
-        $locales = wp_cache_get('locales', 'multiple-domain');
-
-        if (empty($locales)) {
-            $locales = $this->getLocalesFromFile();
-            wp_cache_set('locales', $locales, 'multiple-domain');
+        if ($this->locales === null) {
+            $this->locales = $this->getLocalesFromFile();
         }
 
-        return $locales;
+        return $this->locales;
     }
 
     /**
@@ -306,11 +296,14 @@ class MultipleDomainSettings
     {
         $locales = [];
 
+        // phpcs:disable WordPress.WP.AlternativeFunctions -- Reads a file from the plugin itself.
         $handle = fopen(dirname(MULTIPLE_DOMAIN_PLUGIN) . '/locales.csv', 'r');
+        fgetcsv($handle, null, ',', '"', ''); // Skip the header.
         while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
             $locales[$row[0]] = $row[1];
         }
         fclose($handle);
+        // phpcs:enable
         asort($locales);
 
         return $locales;
@@ -322,18 +315,18 @@ class MultipleDomainSettings
      * @param  string $name The view name.
      * @param  array|null $data The data to pass to the view. Each key will be
      *         extracted as a variable into the view file.
-     * @return string The view contents.
+     * @return string The view contents or an empty string when the view doesn't exist.
      */
     private function loadView($name, $data = null)
     {
         $path = sprintf('%s/views/%s.php', dirname(MULTIPLE_DOMAIN_PLUGIN), $name);
         if (!is_file($path)) {
-            return false;
+            return '';
         }
 
         ob_start();
         if (is_array($data)) {
-            extract($this->replaceNull($data));
+            extract($this->replaceNull($data), EXTR_SKIP);
         }
         include $path;
         return ob_get_clean();

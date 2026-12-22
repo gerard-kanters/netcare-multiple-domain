@@ -1,12 +1,11 @@
 <?php
 
-/**
- * Making sure the required vars are set.
- */
-assert(isset($count) && isset($locales) && isset($lang));
+if (!defined('ABSPATH')) {
+    exit;
+}
 
-?><select name="multiple-domain-domains[<?php echo $count; ?>][lang]">
-    <option value=""><?php _e('None', 'multiple-domain'); ?></option>
+?><select name="multiple-domain-domains[<?php echo esc_attr($count); ?>][lang]">
+    <option value=""><?php esc_html_e('None', 'multiple-domain'); ?></option>
     <option value="" disabled="disabled">--</option>
     <?php foreach ($locales as $code => $name) : ?>
         <option

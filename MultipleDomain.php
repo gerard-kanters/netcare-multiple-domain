@@ -1,7 +1,11 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
- * Mutiple Domain WordPress plugin.
+ * Multiple Domain WordPress plugin.
  *
  * Core features.
  *
@@ -15,19 +19,18 @@
  *  - Maxime Granier <https://github.com/maxgranier>
  *
  * @author  Gustavo Straube <https://github.com/straube>
- * @version 1.1.0
  * @package multiple-domain
  */
 class MultipleDomain
 {
 
     /**
-     * The plugin version.
+     * The plugin version. Keep it equal to the version in the plugin header.
      *
      * @var   string
      * @since 0.3
      */
-    const VERSION = '1.1.0';
+    const VERSION = '1.1.1';
 
     /**
      * The number of the default HTTP port.
@@ -90,7 +93,7 @@ class MultipleDomain
     private $domains = [];
 
     /**
-     * Indicate whether the default ports should be ingored.
+     * Indicate whether the default ports should be ignored.
      *
      * This check is used when redirecting from a domain to another, for
      * example.
@@ -135,11 +138,6 @@ class MultipleDomain
      */
     public static function loadFirst()
     {
-        /*
-         * Relative path to this plugin. The array of active plugins has the
-         * plugin path as its keys. We'll use this path to move Multiple Domain
-         * to the first position in that array.
-         */
         $path = plugin_basename(MULTIPLE_DOMAIN_PLUGIN);
         $plugins = get_option('active_plugins');
 
@@ -147,7 +145,9 @@ class MultipleDomain
             return;
         }
 
-        if (($key = array_search($path, $plugins))) {
+        // Nothing to do when the plugin isn't active or is already the first.
+        $key = array_search($path, $plugins, true);
+        if ($key) {
             array_splice($plugins, $key, 1);
             array_unshift($plugins, $path);
             update_option('active_plugins', $plugins);
@@ -182,10 +182,6 @@ class MultipleDomain
 
         new MultipleDomainSettings($this);
     }
-
-    //
-    // WordPress API integration
-    //
 
     /**
      * Initialize the class attributes.
@@ -242,7 +238,6 @@ class MultipleDomain
      */
     private function hookFilters()
     {
-
         // Generic domain replacement
         add_filter('content_url', [ $this, 'fixUrl' ]);
         add_filter('option_siteurl', [ $this, 'fixUrl' ]);
@@ -273,10 +268,6 @@ class MultipleDomain
     {
         add_shortcode('multiple_domain', [ $this, 'shortcode' ]);
     }
-
-    //
-    //
-    //
 
     /**
      * Return the current domain.
@@ -334,7 +325,7 @@ class MultipleDomain
     }
 
     /**
-     * Indicate whether the default ports (`80` or `443`) should be ingored.
+     * Indicate whether the default ports (`80` or `443`) should be ignored.
      *
      * This check is used when redirecting from a domain to another, for
      * example.
@@ -350,7 +341,7 @@ class MultipleDomain
     /**
      * Indicate whether the canonical tags should be added to page.
      *
-     * @return bool A boolean indicating if the default port should be ignored.
+     * @return bool A boolean indicating if the canonical tags should be added.
      * @since  0.11.0
      */
     public function shouldAddCanonical()
@@ -411,7 +402,7 @@ class MultipleDomain
     public function getDomainProtocol($domain = null)
     {
         $protocol = $this->getDomainAttribute('protocol', $domain);
-        return in_array($protocol, [ 'http', 'https' ]) ? $protocol : 'auto';
+        return in_array($protocol, [ 'http', 'https' ], true) ? $protocol : 'auto';
     }
 
     /**
@@ -447,17 +438,17 @@ class MultipleDomain
      *
      * Besides the `$domain` param, all other are optional.
      *
-     * @param  string $domain The domain.
-     * @param  string $base The base path.
-     * @param  string $lang The language.
-     * @param  string $protocol The protocol option. It can be `http`, `https`
+     * @param  string $domain The domain. Stored in lower case.
+     * @param  string|null $base The base path.
+     * @param  string|null $lang The language.
+     * @param  string|null $protocol The protocol option. It can be `http`, `https`
      *         or `auto`.
      * @return void
      * @since  1.0.0
      */
     public function addDomain($domain, $base = null, $lang = null, $protocol = 'auto')
     {
-        $this->domains[$domain] = [
+        $this->domains[strtolower((string) $domain)] = [
             'base' => $base,
             'lang' => $lang,
             'protocol' => $protocol,
@@ -467,7 +458,7 @@ class MultipleDomain
     /**
      * Store the current list of domains in the WordPress options.
      *
-     * This is can be used to persist changes made to the list of domains with
+     * This can be used to persist changes made to the list of domains with
      * `resetDomains` and `addDomain` methods.
      *
      * @return void
@@ -483,6 +474,7 @@ class MultipleDomain
      * request URI doesn't match it, redirects the user.
      *
      * @return void
+     * @since  0.1
      */
     public function redirect()
     {
@@ -491,18 +483,20 @@ class MultipleDomain
          */
         do_action('multiple_domain_redirect', $this->domain);
 
-        $base = $this->getDomainBase();
-        $uri = !empty($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+        $base = trim((string) $this->getDomainBase(), '/');
+        $uri = ltrim($this->getServerValue('REQUEST_URI'), '/');
 
-        $base = ltrim((string) $base, '/');
-        $uri = ltrim($uri, '/');
-
-        if (empty($base) || preg_match('/^wp-[a-z]+(\.php|\/|$)/i', $uri)) {
+        /*
+         * WP-CLI and cron scripts have no request to redirect. System paths, such
+         * as `wp-admin` and `wp-login.php`, must stay available.
+         */
+        if ($base === '' || !isset($_SERVER['REQUEST_URI']) || preg_match('/^wp-[a-z]+(\.php|\/|$)/i', $uri)) {
             return;
         }
 
-        if (strpos($uri, $base) !== 0) {
-            wp_redirect(home_url('/' . $base));
+        // Match whole path segments, so `/shopping` isn't accepted for `/shop`.
+        if (!preg_match('/^' . preg_quote($base, '/') . '(?:[\/?]|$)/', $uri)) {
+            wp_safe_redirect(home_url('/' . $base));
             exit;
         }
     }
@@ -514,8 +508,8 @@ class MultipleDomain
      * URL contains `/wp-admin/` it'll be ignored when replacing the domain and
      * returned as is.
      *
-     * @param  string $url The URL to fix.
-     * @return string The domain replaced URL.
+     * @param  mixed $url The URL to fix. Anything but a string is returned as is.
+     * @return mixed The domain replaced URL.
      * @since  0.10.0
      */
     public function fixUrl($url)
@@ -548,7 +542,7 @@ class MultipleDomain
     /**
      * Replaces the domain in post content.
      *
-     * All occurrences of any of the  available domains (i.e. all domains set in
+     * All occurrences of any of the available domains (i.e. all domains set in
      * the plugin config) will be replaced with the current domain.
      *
      * @param  string $content The content to fix.
@@ -587,7 +581,7 @@ class MultipleDomain
      *
      * If the current domain is `example.com`, the class added to the page body
      * will be `multiple-domain-example-com`. Notice this filter only has effect
-     * when the `body_class()` function is added to the page's `<body> tag`.
+     * when the `body_class()` function is added to the page's `<body>` tag.
      *
      * @param  array $classes The initial list of body class names.
      * @return array Updated list of body class names.
@@ -615,24 +609,14 @@ class MultipleDomain
          */
         global $wp;
 
-        $uri = trailingslashit('/' . ltrim(add_query_arg([], $wp->request), '/'));
-        $currentProtocol = $this->getCurrentProtocol();
+        $uri = trailingslashit('/' . ltrim((string) $wp->request, '/'));
 
         foreach (array_keys($this->domains) as $domain) {
-            $protocol = $this->getDomainProtocol($domain);
-            if ($protocol === 'auto') {
-                $protocol = $currentProtocol;
-            }
-            $protocol .= '://';
-
             $lang = $this->getDomainLang($domain);
 
-            if (!empty($lang)) {
-                $this->outputHrefLangTag($protocol . $domain . $uri, $lang);
-            }
-
-            if ($domain === $this->originalDomain) {
-                $this->outputHrefLangTag($protocol . $domain . $uri);
+            // The original domain always gets a tag, even without a language.
+            if (!empty($lang) || $domain === $this->originalDomain) {
+                $this->outputHrefLangTag($this->getDomainOrigin($domain) . $uri, $lang);
             }
         }
     }
@@ -656,16 +640,21 @@ class MultipleDomain
          */
         global $wp;
 
-        $uri = home_url(add_query_arg([], $wp->request), 'relative') . '/';
-        $currentProtocol = $this->getCurrentProtocol();
+        $uri = home_url((string) $wp->request, 'relative') . '/';
 
-        $protocol = $this->getDomainProtocol($this->originalDomain);
-        if ($protocol === 'auto') {
-            $protocol = $currentProtocol;
-        }
-        $protocol .= '://';
+        $this->outputCanonicalTag($this->getDomainOrigin($this->originalDomain) . $uri);
+    }
 
-        $this->outputCanonicalTag($protocol . $this->originalDomain . $uri);
+    /**
+     * Disable the canonical URL from WordPress when this plugin adds its own.
+     *
+     * @param  string $url The canonical URL.
+     * @return string The given URL or an empty string.
+     * @since  1.0.6
+     */
+    public function getCanonicalUrl($url)
+    {
+        return $this->shouldAddCanonical() ? '' : $url;
     }
 
     /**
@@ -676,7 +665,7 @@ class MultipleDomain
      */
     public function shortcode()
     {
-        return $this->domain;
+        return esc_html((string) $this->domain);
     }
 
     /**
@@ -725,7 +714,7 @@ class MultipleDomain
         if (preg_match('/^(.*):(\d+)$/', $domain, $matches) && $this->isDefaultPort($matches[2])) {
             $domain = $matches[1];
         }
-        return $domain;
+        return strtolower($domain);
     }
 
     /**
@@ -743,27 +732,44 @@ class MultipleDomain
      */
     private function getHostHeader()
     {
-        if (defined('MULTIPLE_DOMAIN_TRUST_X_HOST') && MULTIPLE_DOMAIN_TRUST_X_HOST && !empty($_SERVER['HTTP_X_HOST'])) {
-            return $_SERVER['HTTP_X_HOST'];
+        $trustProxy = defined('MULTIPLE_DOMAIN_TRUST_X_HOST') && MULTIPLE_DOMAIN_TRUST_X_HOST;
+        $host = $trustProxy ? $this->getServerValue('HTTP_X_HOST') : '';
+
+        if ($host === '') {
+            $host = $this->getServerValue('HTTP_HOST');
         }
 
-        if (!empty($_SERVER['HTTP_HOST'])) {
-            return $_SERVER['HTTP_HOST'];
-        }
-
-        return null;
+        return $host !== '' ? $host : null;
     }
 
     /**
-     * Get the current URL protocol based on server settings.
+     * Get a sanitized value from `$_SERVER`.
      *
-     * The possible returned values are `http` and `https`.
-     *
-     * @return string The protocol.
+     * @param  string $key The key.
+     * @return string The value or an empty string when it isn't available.
+     * @since  1.1.1
      */
-    private function getCurrentProtocol()
+    private function getServerValue($key)
     {
-        return empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off' ? 'http' : 'https';
+        return isset($_SERVER[$key]) ? wp_strip_all_tags(wp_unslash($_SERVER[$key])) : '';
+    }
+
+    /**
+     * Get the protocol and domain, without a trailing slash.
+     *
+     * The protocol of the current request is used when none is set for the domain.
+     *
+     * @param  string $domain The domain.
+     * @return string The origin, e.g. `https://example.com`.
+     * @since  1.1.1
+     */
+    private function getDomainOrigin($domain)
+    {
+        $protocol = $this->getDomainProtocol($domain);
+        if ($protocol === 'auto') {
+            $protocol = is_ssl() ? 'https' : 'http';
+        }
+        return $protocol . '://' . $domain;
     }
 
     /**
@@ -777,7 +783,7 @@ class MultipleDomain
      *
      * @param  string $name The attribute name.
      * @param  string|null $domain The domain.
-     * @return string The attribute value.
+     * @return string|null The attribute value.
      * @since  0.10.0
      */
     private function getDomainAttribute($name, $domain = null)
@@ -785,11 +791,7 @@ class MultipleDomain
         if (empty($domain)) {
             $domain = $this->domain;
         }
-        $attribute = null;
-        if (!empty($this->domains[$domain][$name])) {
-            $attribute = $this->domains[$domain][$name];
-        }
-        return $attribute;
+        return !empty($this->domains[$domain][$name]) ? $this->domains[$domain][$name] : null;
     }
 
     /**
@@ -801,7 +803,7 @@ class MultipleDomain
      * The protocol may also be replaced following the protocol settings defined
      * in the plugin config for the current domain.
      *
-     * @param  string $domain The domain to replace.
+     * @param  string|null $domain The domain to replace.
      * @param  string $content The content that will have the domain replaced.
      * @return string The domain-replaced content.
      */
@@ -827,16 +829,16 @@ class MultipleDomain
      * @param  bool $ignoreDefaultPorts If `true` is passed to this value, a
      *         default HTTP or HTTPS port will be ignored even if it's present
      *         in the URL.
-     * @return string|null The domain or `null` when the URL has no host.
+     * @return string|null The lower case domain or `null` when the URL has no host.
      * @since  0.2
      */
     private function getDomainFromUrl($url, $ignoreDefaultPorts = false)
     {
-        $parts = parse_url((string) $url);
+        $parts = wp_parse_url((string) $url);
         if (empty($parts['host'])) {
             return null;
         }
-        $domain = $parts['host'];
+        $domain = strtolower($parts['host']);
         if (!empty($parts['port']) && !($ignoreDefaultPorts && $this->isDefaultPort($parts['port']))) {
             $domain .= ':' . $parts['port'];
         }
@@ -846,7 +848,7 @@ class MultipleDomain
     /**
      * Checks if the given port is a default HTTP (`80`) or HTTPS (`443`) port.
      *
-     * @param  int $port The port to check.
+     * @param  int|string $port The port to check.
      * @return bool Indicates if the port is a default one.
      * @since  0.2
      */
@@ -860,7 +862,7 @@ class MultipleDomain
      * Prints a `hreflang` link tag.
      *
      * A language code at the start of the current path (`/en/...`) wins, because
-     * the language is part of the URL on our sites. Without it, the language of
+     * multilingual sites have the language in the URL. Without it, the language of
      * the domain is used and, finally, the site language.
      *
      * @param  string $url The URL to be set into `href` attribute.
@@ -870,7 +872,7 @@ class MultipleDomain
      */
     private function outputHrefLangTag($url, $lang = null)
     {
-        $path = ltrim((string) ($_SERVER['REQUEST_URI'] ?? ''), '/');
+        $path = ltrim($this->getServerValue('REQUEST_URI'), '/');
 
         $matches = [];
         if (preg_match('/^([a-z]{2}(?:[-_][a-z]{2})?)(?:[\/?]|$)/i', $path, $matches)) {
@@ -896,20 +898,5 @@ class MultipleDomain
     private function outputCanonicalTag($url)
     {
         printf('<link rel="canonical" href="%s" />', esc_url($url));
-    }
-
-    /**
-     * Filter override WordPress built-in canonical tag generation if using the this plugin's canonical tag feature
-     *
-     * @param $url
-     * @return string
-     */
-    public function getCanonicalUrl($url)
-    {
-        // If *not* using the plugin's canonical tags, then return this URL. Otherwise, don't
-        if (!$this->shouldAddCanonical()) {
-            return $url;
-        }
-        return '';
     }
 }

@@ -1,14 +1,13 @@
 <?php
 
-/**
- * Making sure the required vars are set.
- */
-assert(isset($count) && isset($protocol) && isset($host) && isset($base) && isset($langField));
+if (!defined('ABSPATH')) {
+    exit;
+}
 
 ?><p class="multiple-domain-domain">
     <select
-        name="multiple-domain-domains[<?php echo $count; ?>][protocol]"
-        title="<?php _e('Protocol', 'multiple-domain'); ?>"
+        name="multiple-domain-domains[<?php echo esc_attr($count); ?>][protocol]"
+        title="<?php esc_attr_e('Protocol', 'multiple-domain'); ?>"
     >
         <option
             value="auto"
@@ -31,21 +30,21 @@ assert(isset($count) && isset($protocol) && isset($host) && isset($base) && isse
     </select>
     <input
         type="text"
-        name="multiple-domain-domains[<?php echo $count; ?>][host]"
+        name="multiple-domain-domains[<?php echo esc_attr($count); ?>][host]"
         value="<?php echo esc_attr($host); ?>"
         class="regular-text code"
         placeholder="example.com"
-        title="<?php _e('Domain', 'multiple-domain'); ?>"
+        title="<?php esc_attr_e('Domain', 'multiple-domain'); ?>"
     >
     <input
         type="text"
-        name="multiple-domain-domains[<?php echo $count; ?>][base]"
+        name="multiple-domain-domains[<?php echo esc_attr($count); ?>][base]"
         value="<?php echo esc_attr($base); ?>"
         class="regular-text code"
-        placeholder="/base/path" title="<?php _e('Base path restriction', 'multiple-domain'); ?>"
+        placeholder="/base/path" title="<?php esc_attr_e('Base path restriction', 'multiple-domain'); ?>"
     >
-    <?php echo $langField; ?>
+    <?php echo $langField; // phpcs:ignore WordPress.Security.EscapeOutput -- Escaped in the lang view. ?>
     <button type="button" class="button multiple-domain-remove">
-        <span class="required"><?php _e('Remove', 'multiple-domain'); ?></span>
+        <span class="required"><?php esc_html_e('Remove', 'multiple-domain'); ?></span>
     </button>
 </p>

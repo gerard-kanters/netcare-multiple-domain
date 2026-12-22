@@ -62,6 +62,15 @@ Without WP-CLI, rename the plugin directory to disable the plugin. The settings 
 
 ## Changelog
 
+### 1.1.1
+
+- Fixed domain settings being saved as an empty list when the option did not exist yet or `storeDomains()` was used in the admin.
+- Fixed domains in upper case not being recognized. A pasted URL is reduced to its domain.
+- Fixed a base path such as `/shop` also accepting `/shopping`, and WP-CLI being redirected.
+- Fixed a duplicate `hreflang` tag for the original domain.
+- Escaped all output in the settings screen and sanitized request headers.
+- Cleaned up the docblocks and unused code.
+
 ### 1.1.0
 
 - Forked from Multiple Domain 1.0.7.
